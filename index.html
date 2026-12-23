@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ATC Financial Year Dashboard</title>
+<title>EDD-Purwa ATC Financial Year Dashboard</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
   :root{--navy:#14284B;--blue:#2F5D9E;--accent:#C8A24A;--bg:#F4F6FA;--card:#fff;--line:#DDE3EC;--ink:#1B2433;--good:#0F7B4A;--bad:#B42318;--mut:#667085;--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08)}
@@ -60,36 +60,36 @@
   .note{color:var(--mut);font-size:12px;line-height:1.6;margin:0 0 8px}
   footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 0 28px}
   /* ---------- A4 print layout ---------- */
-  @page{size:A4 landscape;margin:9mm}
+  @page{size:A4 portrait;margin:9mm}
   @media print{
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     body{background:#fff;font-size:11px}
     header{position:static;background:#fff!important;color:var(--navy)!important;border-bottom:2px solid var(--accent);padding:0 0 6px;margin-bottom:6px}
-    header h1{font-size:18px;color:var(--navy)}header h1 small{color:var(--mut);opacity:1}
+    header h1{font-size:18px;color:var(--navy)}header h1 small{display:none}
     header .ctl,.tabs,#msg,footer .noprint{display:none!important}
     main{max-width:none;padding:0}
     .card,section{box-shadow:none;break-inside:avoid}
     section{margin-bottom:10px}
-    .cards{gap:6px;margin-bottom:8px;grid-template-columns:repeat(6,1fr)!important}
+    .cards{gap:6px;margin-bottom:8px;grid-template-columns:repeat(3,1fr)!important}
     .klabel{font-size:10px;margin:0 0 4px}
-    .card .d{font-size:9.5px;padding:0 8px}.card h3{font-size:9px;padding-left:8px;padding-right:8px}.card .p{font-size:9.5px;padding-left:8px}.card .v{padding-left:8px}
+    .card .d{font-size:10px;padding:0 8px}.card h3{font-size:9px;padding-left:8px;padding-right:8px}.card .p{font-size:9.5px;padding-left:8px}.card .v{padding-left:8px}
     .card .v{font-size:19px;padding-top:2px}.card h3{padding-top:8px}.card .p{padding-bottom:8px}
     .tw{overflow:visible}
-    table{min-width:0;font-size:10.5px}
-    th{font-size:9px;padding:5px 3px}
-    td{padding:4px 6px;white-space:nowrap}
+    table{min-width:0;font-size:9px}
+    th{font-size:7px;padding:4px 2px;letter-spacing:0}
+    td{padding:4px 3px;white-space:nowrap}
     .grp{break-inside:avoid;margin-bottom:0}
     .cgrid{grid-template-columns:repeat(5,1fr)!important;gap:6px}
     .cgrid .card{padding:4px 6px 2px}
     .cgrid canvas{height:285px!important}
     .note{font-size:10px;margin-top:6px}
-    footer{padding:4px 0;font-size:10px}
+    footer{display:none}
   }
 </style>
 </head>
 <body>
 <header>
-  <h1>ATC Financial Year Dashboard<small id="src">Loading data from Excel...</small></h1>
+  <h1>EDD-Purwa ATC Financial Year Dashboard<small id="src">Loading data from Excel...</small></h1>
   <div class="ctl seg" id="view" title="Select report view"><button data-v="M">Monthly</button><button data-v="P">Progressive</button><button data-v="B">Both</button></div>
   <div class="ctl"><label for="fy">Financial Year</label><select id="fy"></select></div>
   <div class="ctl"><label for="mo">Report Month</label><select id="mo"></select></div>
