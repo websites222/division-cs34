@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATC Financial Year Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{--navy:#14284B;--blue:#2F5D9E;--accent:#C8A24A;--bg:#F4F6FA;--card:#fff;--line:#DDE3EC;--ink:#1B2433;--good:#0F7B4A;--bad:#B42318;--mut:#667085;--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08)}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Calibri,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+  header{background:linear-gradient(135deg,#0E1D38,var(--navy) 60%,#1E3C6E);color:#fff;padding:16px 28px;display:flex;flex-wrap:wrap;gap:16px 20px;align-items:center;border-bottom:3px solid var(--accent);position:sticky;top:0;z-index:10}
+  header h1{font-size:20px;font-weight:600;letter-spacing:.2px;margin:0;flex:1 1 300px}
+  header h1 small{display:block;font-weight:400;font-size:12px;opacity:.75;margin-top:3px;letter-spacing:.2px}
+  .ctl{display:flex;gap:8px;align-items:center;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:#cfd8e8}
+  select,button,.btn{font:inherit;font-size:13px;text-transform:none;letter-spacing:0;padding:7px 12px;border-radius:6px;border:1px solid #ffffff40;background:#fff;color:var(--navy);font-weight:600;cursor:pointer}
+  select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  button.ghost,.btn.ghost{background:transparent;color:#fff;border:1px solid #ffffff59}
+  button.ghost:hover,.btn.ghost:hover{background:#ffffff1f}
+  main{max-width:1320px;margin:0 auto;padding:22px 24px}
+  #msg{display:none;background:#FFF7E6;border:1px solid #F1D08A;border-left:4px solid var(--accent);padding:12px 16px;border-radius:6px;margin-bottom:16px;font-size:14px;line-height:1.5}
+  .sub{color:var(--ink);font-weight:600;font-size:14px;margin:0 0 14px}
+  #cards{margin-bottom:8px}
+  .klabel{font-size:12px;font-weight:600;letter-spacing:.9px;color:var(--navy);margin:2px 0 8px}
+  .cards{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:18px}
+  @media(max-width:1200px){.cards{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:640px){.cards{grid-template-columns:repeat(2,1fr)}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:var(--shadow)}
+  .cards .card{border-top:3px solid var(--navy)}
+  .card h3{margin:0;color:var(--mut);font-size:11.5px;font-weight:600;letter-spacing:.6px;padding:12px 16px 0;white-space:nowrap}
+  .card .v{font-size:27px;font-weight:600;color:var(--navy);padding:6px 16px 2px;font-variant-numeric:tabular-nums}
+  .card .d{font-weight:600;font-size:12.5px;padding:0 16px;white-space:nowrap}
+  .card .p{color:var(--mut);font-size:13px;padding:3px 16px 14px}
+  .good{color:var(--good)}.bad{color:var(--bad)}
+  section{background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:22px;overflow:hidden;box-shadow:var(--shadow)}
+  section>h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.9px;color:var(--navy);background:#EDF1F7;border-bottom:1px solid var(--line);padding:11px 16px}
+  .tw{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:14px;min-width:900px;font-variant-numeric:tabular-nums}
+  th{background:var(--navy);color:#fff;font-size:11.5px;font-weight:600;letter-spacing:.5px;padding:9px 8px;text-align:center;border-right:1px solid #ffffff22}
+  td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  tr:nth-child(even) td{background:#FAFBFD}
+  td:first-child{text-align:center;font-weight:600;background:#EDF1F7!important;color:var(--navy)}
+  tr.id td{font-weight:700;border-top:2px solid var(--navy);background:#fff!important}
+  tr.id td:first-child{background:#EDF1F7!important}
+  tr.sel td{background:#FFF6DB!important}
+  .charts{margin-bottom:22px}
+  .grp{margin-bottom:18px}
+  .ghead{margin:6px 0 10px;font-size:13px;font-weight:600;letter-spacing:.9px;color:var(--navy);border-bottom:2px solid var(--accent);padding-bottom:6px}
+  .cgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .cgrid .card{padding:8px 10px 4px}
+  .cgrid canvas{width:100%!important;height:215px!important}
+  @media(max-width:1300px){.cgrid{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:900px){.cgrid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:600px){.cgrid{grid-template-columns:1fr}}
+  .tabs{display:flex;gap:6px;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line)}
+  .tabs button{background:#fff;color:var(--navy);border:1px solid var(--line);padding:6px 14px}
+  .tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .seg{gap:0}.seg button{border-radius:0;background:transparent;color:#fff;border:1px solid #ffffff59;margin-left:-1px;padding:7px 14px}
+  .seg button:first-child{border-radius:6px 0 0 6px;margin-left:0}.seg button:last-child{border-radius:0 6px 6px 0}.seg button.on{background:#fff;color:var(--navy)}
+  .note{color:var(--mut);font-size:12px;line-height:1.6;margin:0 0 8px}
+  footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 0 28px}
+  /* ---------- A4 print layout ---------- */
+  @page{size:A4 landscape;margin:9mm}
+  @media print{
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{background:#fff;font-size:11px}
+    header{position:static;background:#fff!important;color:var(--navy)!important;border-bottom:2px solid var(--accent);padding:0 0 6px;margin-bottom:6px}
+    header h1{font-size:18px;color:var(--navy)}header h1 small{color:var(--mut);opacity:1}
+    header .ctl,.tabs,#msg,footer .noprint{display:none!important}
+    main{max-width:none;padding:0}
+    .card,section{box-shadow:none;break-inside:avoid}
+    section{margin-bottom:10px}
+    .cards{gap:6px;margin-bottom:8px;grid-template-columns:repeat(6,1fr)!important}
+    .klabel{font-size:10px;margin:0 0 4px}
+    .card .d{font-size:9.5px;padding:0 8px}.card h3{font-size:9px;padding-left:8px;padding-right:8px}.card .p{font-size:9.5px;padding-left:8px}.card .v{padding-left:8px}
+    .card .v{font-size:19px;padding-top:2px}.card h3{padding-top:8px}.card .p{padding-bottom:8px}
+    .tw{overflow:visible}
+    table{min-width:0;font-size:10.5px}
+    th{font-size:9px;padding:5px 3px}
+    td{padding:4px 6px;white-space:nowrap}
+    .grp{break-inside:avoid;margin-bottom:0}
+    .cgrid{grid-template-columns:repeat(5,1fr)!important;gap:6px}
+    .cgrid .card{padding:4px 6px 2px}
+    .cgrid canvas{height:285px!important}
+    .note{font-size:10px;margin-top:6px}
+    footer{padding:4px 0;font-size:10px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>ATC Financial Year Dashboard<small id="src">Loading data from Excel...</small></h1>
+  <div class="ctl seg" id="view" title="Select report view"><button data-v="M">Monthly</button><button data-v="P">Progressive</button><button data-v="B">Both</button></div>
+  <div class="ctl"><label for="fy">Financial Year</label><select id="fy"></select></div>
+  <div class="ctl"><label for="mo">Report Month</label><select id="mo"></select></div>
+  <div class="ctl">
+    <button class="ghost" id="reload" title="Reload data from Excel">&#8635; Refresh</button>
+    <label class="btn ghost" for="pick">&#128194; Open Excel file</label>
+    <input type="file" id="pick" accept=".xlsx,.xlsm,.xls" hidden>
+    <button class="ghost" onclick="window.print()">&#128424; Print</button>
+  </div>
+</header>
+<main id="drop">
+  <div id="msg"></div>
+  <p class="sub" id="sub"></p>
+  <div id="cards"></div>
+  <section id="secM"><h2>MONTHLY PERFORMANCE  |  Selected Month: Previous FY vs Current FY</h2><div class="tw"><table id="tM"></table></div></section>
+  <section id="secP"><h2>PROGRESSIVE PERFORMANCE  |  April to Selected Month</h2><div class="tw"><table id="tP"></table></div></section>
+  <section id="fullrep">
+    <h2>FULL FINANCIAL YEAR REPORT</h2>
+    <div class="tabs"><button id="tabM" class="on">Monthly</button><button id="tabP">Progressive</button><button id="tabI">Inc / Dec %</button></div>
+    <div class="tw"><table id="tFull"></table></div>
+  </section>
+  <p class="note"><b>Notes:</b> Inc / Dec % = (Current FY / Previous FY - 1). KPI cards show the change in percentage points (pp). Green indicates improvement (higher efficiency or rates, lower loss); red indicates deterioration. Comparison is always with the same month / same period of the previous Financial Year.</p>
+</main>
+<footer id="foot"></footer>
+
+<script>
+/* ====== SETTINGS ====== */
+const DATA_FILE  = "ATC_FY_Dashboard.xlsx";   // place the Excel file in the same folder as this page
+const DATA_SHEET = "Data";                     // sheet holding the data (read from row 5)
+
+/* ====== CONSTANTS ====== */
+const MONTHS = ["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"];
+const MNAME  = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const HEAD = ["INPUT ENERGY IN MWH","BILLED UNIT IN MWH","ASSESSMENT IN LAKH","REALIZATION IN LAKH","BILLING EFFICIENCY","COLLECTION EFFICIENCY","LINE LOSS","AT&C LOSS","ABR","THR.RATE"];
+const PCT = new Set([4,5,6,7]);
+const GOOD_UP = new Set([2,3,4,5,8,9]), GOOD_DOWN = new Set([6,7]);
+const $ = id => document.getElementById(id);
+let DB = {};            // fyStart -> {monthly:[12], prog:[12]}
+let view = "B"; try{ view = localStorage.getItem("atcView") || "B"; }catch(e){}
+
+/* ====== EXCEL READ ====== */
+const num = v => (typeof v === "number" && isFinite(v)) ? v : null;
+function serialToDate(s){ return new Date(Date.UTC(1899,11,30) + Math.round(s)*86400000); }
+
+function parseWorkbook(wb){
+  const ws = wb.Sheets[DATA_SHEET];
+  if(!ws) throw new Error("Sheet '" + DATA_SHEET + "' was not found in the workbook.");
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
+  const out = {};
+  for(let r = 4; r < rows.length; r++){          // from row 5
+    const row = rows[r]; if(!row) continue;
+    let d = row[0];
+    if(d instanceof Date) d = d; else if(typeof d === "number") d = serialToDate(d); else continue;
+    const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1;
+    const fy = m >= 4 ? y : y - 1, k = (m + 8) % 12;          // Apr=0 ... Mar=11
+    const inp = [2,3,4,5].map(c => num(row[c])), ov = [6,7,8,9].map(c => num(row[c]));
+    if(!out[fy]) out[fy] = {inp:Array(12).fill(null), ov:Array(12).fill(null)};
+    out[fy].inp[k] = inp; out[fy].ov[k] = ov;
+  }
+  const db = {};
+  for(const fy of Object.keys(out)){
+    const {inp, ov} = out[fy], monthly = [], prog = [];
+    let prev = [0,0,0,0];
+    for(let k = 0; k < 12; k++){
+      const i = inp[k], o = ov[k];
+      const hasI = i && i.some(x => x !== null), hasO = o && o.some(x => x !== null);
+      monthly.push(hasI ? i.map(x => x ?? 0) : null);
+      if(!hasI && !hasO){ prog.push(null); prev = [0,0,0,0]; continue; }
+      const p = [0,1,2,3].map(j => (o && o[j] !== null) ? o[j] : (hasI ? (k === 0 ? 0 : prev[j]) + (i[j] ?? 0) : null));
+      if(p.every(x => x === null)){ prog.push(null); prev = [0,0,0,0]; continue; }
+      prog.push(p.map(x => x ?? 0)); prev = p.map(x => x ?? 0);
+    }
+    db[fy] = {monthly, prog};
+  }
+  return db;
+}
+
+/* ====== METRICS ====== */
+function metrics(v){
+  if(!v) return null;
+  const [inp,bill,ass,real] = v, div = (a,b) => b ? a/b : null;
+  const be = div(bill,inp), ce = div(real,ass);
+  return [inp,bill,ass,real, be, ce, be===null?null:1-be, (be===null||ce===null)?null:1-be*ce,
+          div(ass,bill)===null?null:div(ass,bill)/10, div(real,inp)===null?null:div(real,inp)/10];
+}
+const getM = (fy, kind, k) => (DB[fy] && DB[fy][kind][k]) ? metrics(DB[fy][kind][k]) : null;
+const incdec = (c, p) => (c===null || p===null || p===0) ? null : c/p - 1;
+
+/* ====== FORMAT ====== */
+const f2 = new Intl.NumberFormat("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+function fmt(i, v){ if(v===null||v===undefined) return ""; return PCT.has(i) ? (v*100).toFixed(2)+"%" : f2.format(v); }
+function fmtID(v){ return v===null ? "" : (v>0?"+":"") + (v*100).toFixed(2) + "%"; }
+function cls(i, v){ if(v===null||v===0) return ""; if(GOOD_UP.has(i)) return v>0?"good":"bad"; if(GOOD_DOWN.has(i)) return v<0?"good":"bad"; return ""; }
+const fyLabel = fy => fy + "-" + String(fy+1).slice(2);
+const monLabel = (fy,k) => { const m = (k+3)%12, y = k < 9 ? fy : fy+1; return MNAME[m] + "-" + String(y).slice(2); };
+
+/* ====== RENDER ====== */
+function latestIdx(fy){ let L = -1; if(DB[fy]) DB[fy].prog.forEach((p,k)=>{ if(p) L = k; }); return L; }
+
+function render(){
+  const fy = +$("fy").value, py = fy - 1;
+  const L = latestIdx(fy);
+  const sel = $("mo").value === "Latest" ? L : MONTHS.indexOf($("mo").value);
+  $("sub").textContent = sel < 0 ? "No data has been entered for this Financial Year yet."
+    : "Financial Year " + fyLabel(fy) + "   |   Report month: " + monLabel(fy, sel) + "   |   View: " + ({M:"Monthly",P:"Progressive",B:"Monthly & Progressive"})[view] + "   |   Compared with FY " + fyLabel(py);
+
+  // cards
+  $("secM").style.display = view==="P" ? "none" : ""; $("secP").style.display = view==="M" ? "none" : "";
+  for(const b of document.querySelectorAll("#view button")) b.classList.toggle("on", b.dataset.v === view);
+  const KP = [[4,"BILLING EFFICIENCY"],[5,"COLLECTION EFFICIENCY"],[6,"LINE LOSS"],[7,"AT&C LOSS"],[8,"ABR"],[9,"THR. RATE"]];
+  const groups = view==="B" ? [["monthly","MONTHLY"],["prog","PROGRESSIVE"]] : [[view==="M"?"monthly":"prog", view==="M"?"MONTHLY":"PROGRESSIVE"]];
+  $("cards").innerHTML = groups.map(([kind,label]) => {
+    const c = sel<0?null:getM(fy,kind,sel), p = sel<0?null:getM(py,kind,sel);
+    const head = `<div class="klabel">${label} &nbsp;|&nbsp; ${sel<0?"":(kind==="monthly"?monLabel(fy,sel):"Apr to "+monLabel(fy,sel))} vs ${sel<0?"":(kind==="monthly"?monLabel(py,sel):"Apr to "+monLabel(py,sel))}</div>`;
+    const cards = KP.map(([i,t]) => {
+      const cv = c?c[i]:null, pv = p?p[i]:null;
+      let d = null, txt = "";
+      if(cv!==null && pv!==null){
+        if(PCT.has(i)){ d = (cv-pv)*100; txt = Math.abs(d).toFixed(2)+" pp"; }
+        else if(pv!==0){ d = (cv/pv-1)*100; txt = Math.abs(d).toFixed(2)+"%"; }
+      }
+      const good = d===null||d===0 ? "" : ((d>0)===GOOD_UP.has(i) ? "good":"bad");
+      return `<div class="card"><h3>${t}</h3><div class="v">${cv===null?"-":fmt(i,cv)}</div>
+        <div class="d ${good}">${d===null?"&nbsp;":(d>0?"▲ ":"▼ ")+txt+" vs last year"}</div>
+        <div class="p">${pv===null?"Last year: n/a":"Last year: "+fmt(i,pv)}</div></div>`;
+    }).join("");
+    return head + `<div class="cards">${cards}</div>`;
+  }).join("");
+
+  // compare tables
+  for(const [id,kind] of [["tM","monthly"],["tP","prog"]]){
+    const c = sel<0?null:getM(fy,kind,sel), p = sel<0?null:getM(py,kind,sel);
+    $(id).innerHTML = "<tr><th>Month</th>" + HEAD.map(h=>`<th>${h}</th>`).join("") + "</tr>" +
+      row(sel<0?"":monLabel(py,sel), p) + row(sel<0?"":monLabel(fy,sel), c) +
+      `<tr class="id"><td>Inc / Dec</td>` + HEAD.map((_,i)=>{const v=incdec(c?c[i]:null,p?p[i]:null);return `<td class="${cls(i,v)}">${fmtID(v)}</td>`}).join("") + "</tr>";
+  }
+  drawFull(fy, py, sel);
+}
+const row = (lab, m) => `<tr><td>${lab}</td>` + HEAD.map((_,i)=>`<td>${m?fmt(i,m[i]):""}</td>`).join("") + "</tr>";
+
+let tab = "M";
+function drawFull(fy, py, sel){
+  let h = "<tr><th>Month</th>" + HEAD.map(x=>`<th>${x}</th>`).join("") + "</tr>";
+  for(let k=0;k<12;k++){
+    if(tab === "I"){
+      h += `<tr class="${k===sel?"sel":""}"><td>${monLabel(fy,k)}</td>` + HEAD.map((_,i)=>{
+        const a = getM(fy,"monthly",k), b = getM(py,"monthly",k);
+        const v = incdec(a?a[i]:null, b?b[i]:null); return `<td class="${cls(i,v)}">${fmtID(v)}</td>`; }).join("") + "</tr>";
+    } else {
+      const kind = tab==="M" ? "monthly":"prog", m = getM(fy,kind,k);
+      h += `<tr class="${k===sel?"sel":""}"><td>${monLabel(fy,k)}</td>` + HEAD.map((_,i)=>`<td>${m?fmt(i,m[i]):""}</td>`).join("") + "</tr>";
+    }
+  }
+  $("tFull").innerHTML = h;
+}
+function setTab(t){ tab = t; for(const [id,x] of [["tabM","M"],["tabP","P"],["tabI","I"]]) $(id).classList.toggle("on", x === t); }
+for(const [id,t] of [["tabM","M"],["tabP","P"],["tabI","I"]]) $(id).onclick = () => { setTab(t); render(); };
+for(const b of document.querySelectorAll("#view button")) b.onclick = () => {
+  view = b.dataset.v; try{ localStorage.setItem("atcView", view); }catch(e){}
+  if(view !== "B") setTab(view); render(); };
+if(view !== "B") setTab(view);
+
+/* ====== LOAD ====== */
+function setMsg(t){ const m=$("msg"); m.style.display=t?"block":"none"; m.innerHTML=t||""; }
+
+function loadDB(db, srcText){
+  DB = db;
+  const fys = Object.keys(DB).map(Number).filter(fy => DB[fy].prog.some(Boolean) || DB[fy].monthly.some(Boolean)).sort((a,b)=>b-a);
+  if(!fys.length) throw new Error("No data found in the Data sheet.");
+  const keep = $("fy").value;
+  $("fy").innerHTML = fys.map(fy=>`<option value="${fy}">${fyLabel(fy)}</option>`).join("");
+  if(keep && fys.includes(+keep)) $("fy").value = keep;
+  const keepM = $("mo").value || "Latest";
+  $("mo").innerHTML = ["Latest",...MONTHS].map(m=>`<option>${m}</option>`).join(""); $("mo").value = keepM;
+  $("src").textContent = srcText;
+  $("foot").textContent = "Data source: " + srcText + "  |  Last loaded: " + new Date().toLocaleString("en-IN");
+  setMsg(""); render();
+}
+
+async function loadFromFile(){
+  try{
+    $("src").textContent = "Loading data from Excel...";
+    const r = await fetch(DATA_FILE + "?t=" + Date.now());
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    const wb = XLSX.read(await r.arrayBuffer(), {type:"array"});
+    loadDB(parseWorkbook(wb), DATA_FILE);
+  }catch(e){
+    $("src").textContent = "Could not load Excel file";
+    setMsg("<b>Could not load '" + DATA_FILE + "' automatically</b> (" + e.message + ").<br>" +
+      "If this page was opened directly from disk, click <b>Open Excel file</b> above (or drag and drop the file onto the page). " +
+      "When hosted on a web server such as GitHub Pages, the Excel file in the same folder loads automatically.");
+  }
+}
+async function loadFromBlob(file){
+  try{
+    const wb = XLSX.read(await file.arrayBuffer(), {type:"array"});
+    loadDB(parseWorkbook(wb), file.name + " (opened manually)");
+  }catch(e){ setMsg("<b>Unable to read the file:</b> " + e.message); }
+}
+$("fy").onchange = render; $("mo").onchange = render;
+$("reload").onclick = loadFromFile;
+$("pick").onchange = e => e.target.files[0] && loadFromBlob(e.target.files[0]);
+const dz = $("drop");
+dz.ondragover = e => { e.preventDefault(); dz.style.outline = "3px dashed #2F75B5"; };
+dz.ondragleave = () => dz.style.outline = "";
+dz.ondrop = e => { e.preventDefault(); dz.style.outline = ""; e.dataTransfer.files[0] && loadFromBlob(e.dataTransfer.files[0]); };
+loadFromFile();
+</script>
+</body>
+</html>
