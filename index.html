@@ -95,12 +95,10 @@
   <div class="ctl"><label for="mo">Report Month</label><select id="mo"></select></div>
   <div class="ctl">
     <button class="ghost" id="reload" title="Reload data from Excel">&#8635; Refresh</button>
-    <label class="btn ghost" for="pick">&#128194; Open Excel file</label>
-    <input type="file" id="pick" accept=".xlsx,.xlsm,.xls" hidden>
     <button class="ghost" onclick="window.print()">&#128424; Print</button>
   </div>
 </header>
-<main id="drop">
+<main>
   <div id="msg"></div>
   <p class="sub" id="sub"></p>
   <div id="cards"></div>
@@ -117,8 +115,16 @@
 
 <script>
 /* ====== SETTINGS ====== */
-const DATA_FILE  = "ATC_FY_Dashboard.xlsx";   // place the Excel file in the same folder as this page
-const DATA_SHEET = "Data";                     // sheet holding the data (read from row 5)
+const DATA_FILE  = "ATC_FY_Dashboard.xlsx";   // Excel file name (also used as the path inside the GitHub repo)
+/* GitHub source: the Excel is read straight from the GitHub repo (raw.githubusercontent.com), so a new upload
+   shows up without waiting for GitHub Pages to rebuild. When this page is hosted on GitHub Pages
+   (https://<owner>.github.io/<repo>/) the owner and repo are detected automatically - leave these blank.
+   Fill them only if the page is hosted elsewhere or you want to override. */
+const GH_OWNER  = "";        // e.g. "myuser"
+const GH_REPO   = "";        // e.g. "atc-dashboard"
+const GH_BRANCH = "";        // blank = try "main", then "master"
+const GH_PATH   = "";        // blank = DATA_FILE (set e.g. "data/ATC_FY_Dashboard.xlsx" if the Excel is in a sub-folder)
+const DATA_SHEET = "Data";                     // sheet holding the data: A = month, B:E = the 4 monthly figures
 
 /* ====== CONSTANTS ====== */
 const MONTHS = ["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"];
@@ -139,28 +145,27 @@ function parseWorkbook(wb){
   if(!ws) throw new Error("Sheet '" + DATA_SHEET + "' was not found in the workbook.");
   const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
   const out = {};
-  for(let r = 4; r < rows.length; r++){          // from row 5
+  for(let r = 0; r < rows.length; r++){          // header row is skipped automatically (no date in column A)
     const row = rows[r]; if(!row) continue;
     let d = row[0];
     if(d instanceof Date) d = d; else if(typeof d === "number") d = serialToDate(d); else continue;
     const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1;
     const fy = m >= 4 ? y : y - 1, k = (m + 8) % 12;          // Apr=0 ... Mar=11
-    const inp = [2,3,4,5].map(c => num(row[c])), ov = [6,7,8,9].map(c => num(row[c]));
-    if(!out[fy]) out[fy] = {inp:Array(12).fill(null), ov:Array(12).fill(null)};
-    out[fy].inp[k] = inp; out[fy].ov[k] = ov;
+    const inp = [1,2,3,4].map(c => num(row[c]));
+    if(!out[fy]) out[fy] = {inp:Array(12).fill(null)};
+    out[fy].inp[k] = inp;
   }
   const db = {};
   for(const fy of Object.keys(out)){
-    const {inp, ov} = out[fy], monthly = [], prog = [];
-    let prev = [0,0,0,0];
+    const {inp} = out[fy], monthly = [], prog = [];
+    let acc = [0,0,0,0], complete = true;
     for(let k = 0; k < 12; k++){
-      const i = inp[k], o = ov[k];
-      const hasI = i && i.some(x => x !== null), hasO = o && o.some(x => x !== null);
-      monthly.push(hasI ? i.map(x => x ?? 0) : null);
-      if(!hasI && !hasO){ prog.push(null); prev = [0,0,0,0]; continue; }
-      const p = [0,1,2,3].map(j => (o && o[j] !== null) ? o[j] : (hasI ? (k === 0 ? 0 : prev[j]) + (i[j] ?? 0) : null));
-      if(p.every(x => x === null)){ prog.push(null); prev = [0,0,0,0]; continue; }
-      prog.push(p.map(x => x ?? 0)); prev = p.map(x => x ?? 0);
+      const i = inp[k];
+      const hasAny = i && i.some(x => x !== null), hasAll = i && i.every(x => x !== null);
+      monthly.push(hasAny ? i.map(x => x ?? 0) : null);
+      if(!hasAll) complete = false;               // progressive needs all 4 figures of every month from April
+      if(complete){ acc = acc.map((x,j) => x + i[j]); prog.push(acc.slice()); }
+      else prog.push(null);
     }
     db[fy] = {monthly, prog};
   }
@@ -187,7 +192,7 @@ const fyLabel = fy => fy + "-" + String(fy+1).slice(2);
 const monLabel = (fy,k) => { const m = (k+3)%12, y = k < 9 ? fy : fy+1; return MNAME[m] + "-" + String(y).slice(2); };
 
 /* ====== RENDER ====== */
-function latestIdx(fy){ let L = -1; if(DB[fy]) DB[fy].prog.forEach((p,k)=>{ if(p) L = k; }); return L; }
+function latestIdx(fy){ let L = -1; if(DB[fy]) DB[fy].monthly.forEach((p,k)=>{ if(p) L = k; }); return L; }
 
 function render(){
   const fy = +$("fy").value, py = fy - 1;
@@ -226,6 +231,7 @@ function render(){
       row(sel<0?"":monLabel(py,sel), p) + row(sel<0?"":monLabel(fy,sel), c) +
       `<tr class="id"><td>Inc / Dec</td>` + HEAD.map((_,i)=>{const v=incdec(c?c[i]:null,p?p[i]:null);return `<td class="${cls(i,v)}">${fmtID(v)}</td>`}).join("") + "</tr>";
   }
+  if(sel>=0 && DB[fy] && !DB[fy].prog[sel]) $("sub").textContent += "   |   Progressive is not shown: enter all 4 figures for every month from April.";
   drawFull(fy, py, sel);
 }
 const row = (lab, m) => `<tr><td>${lab}</td>` + HEAD.map((_,i)=>`<td>${m?fmt(i,m[i]):""}</td>`).join("") + "</tr>";
@@ -269,33 +275,35 @@ function loadDB(db, srcText){
   setMsg(""); render();
 }
 
-async function loadFromFile(){
-  try{
-    $("src").textContent = "Loading data from Excel...";
-    const r = await fetch(DATA_FILE + "?t=" + Date.now());
-    if(!r.ok) throw new Error("HTTP " + r.status);
-    const wb = XLSX.read(await r.arrayBuffer(), {type:"array"});
-    loadDB(parseWorkbook(wb), DATA_FILE);
-  }catch(e){
-    $("src").textContent = "Could not load Excel file";
-    setMsg("<b>Could not load '" + DATA_FILE + "' automatically</b> (" + e.message + ").<br>" +
-      "If this page was opened directly from disk, click <b>Open Excel file</b> above (or drag and drop the file onto the page). " +
-      "When hosted on a web server such as GitHub Pages, the Excel file in the same folder loads automatically.");
-  }
+function ghSources(){
+  let owner = GH_OWNER, repo = GH_REPO;
+  const h = location.hostname, p = location.pathname.split("/").filter(Boolean);
+  if((!owner || !repo) && /\.github\.io$/i.test(h)){ owner = owner || h.split(".")[0]; repo = repo || p[0] || (owner + ".github.io"); }
+  if(!owner || !repo) return [];
+  const path = (GH_PATH || DATA_FILE).split("/").map(encodeURIComponent).join("/");
+  return (GH_BRANCH ? [GH_BRANCH] : ["main","master"]).map(br => ({
+    url: `https://raw.githubusercontent.com/${owner}/${repo}/${br}/${path}`, label: `GitHub: ${owner}/${repo} (${br})/${GH_PATH || DATA_FILE}` }));
 }
-async function loadFromBlob(file){
-  try{
-    const wb = XLSX.read(await file.arrayBuffer(), {type:"array"});
-    loadDB(parseWorkbook(wb), file.name + " (opened manually)");
-  }catch(e){ setMsg("<b>Unable to read the file:</b> " + e.message); }
+async function loadFromFile(){
+  $("src").textContent = "Loading data from Excel...";
+  const sources = [...ghSources(), {url: DATA_FILE, label: DATA_FILE + " (same folder)"}];
+  const errors = [];
+  for(const sx of sources){
+    try{
+      const r = await fetch(sx.url + (sx.url.includes("?") ? "&" : "?") + "t=" + Date.now(), {cache:"no-store"});
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      const wb = XLSX.read(await r.arrayBuffer(), {type:"array"});
+      loadDB(parseWorkbook(wb), sx.label);
+      return;
+    }catch(e){ errors.push(sx.label + ": " + e.message); }
+  }
+  $("src").textContent = "Could not load Excel file";
+  setMsg("<b>Could not load the Excel file automatically.</b><br>" + errors.join("<br>") + "<br>" +
+    "The Excel is read from the GitHub repository (public repo, file name must match) or from the same folder as this page. " +
+    "Open this page from GitHub Pages or a web server, not directly from disk.");
 }
 $("fy").onchange = render; $("mo").onchange = render;
 $("reload").onclick = loadFromFile;
-$("pick").onchange = e => e.target.files[0] && loadFromBlob(e.target.files[0]);
-const dz = $("drop");
-dz.ondragover = e => { e.preventDefault(); dz.style.outline = "3px dashed #2F75B5"; };
-dz.ondragleave = () => dz.style.outline = "";
-dz.ondrop = e => { e.preventDefault(); dz.style.outline = ""; e.dataTransfer.files[0] && loadFromBlob(e.dataTransfer.files[0]); };
 loadFromFile();
 </script>
 </body>
